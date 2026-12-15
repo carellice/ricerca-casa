@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ricerca casa</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; display: flex; height: 100vh; color: #222; }
+  aside { width: 380px; overflow-y: auto; padding: 14px; border-right: 1px solid #ddd; background: #fafafa; }
+  #map { flex: 1; }
+  h1 { font-size: 18px; margin: 0 0 10px; }
+  h2 { font-size: 14px; margin: 16px 0 6px; text-transform: uppercase; color: #666; }
+  label { display: block; margin: 4px 0; }
+  input[type=number] { width: 110px; padding: 4px; }
+  button { cursor: pointer; padding: 5px 10px; border: 1px solid #bbb; border-radius: 6px; background: #fff; }
+  button.primary { background: #1a73e8; color: #fff; border-color: #1a73e8; }
+  .tabs button.on { background: #222; color: #fff; }
+  .card { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 8px 10px; margin: 8px 0; cursor: pointer; }
+  .card b { display: block; }
+  .card .meta { color: #555; }
+  .card .azioni { margin-top: 6px; display: flex; gap: 6px; }
+  .preferita { border-color: #f5b400; box-shadow: 0 0 0 1px #f5b400; }
+  .nuova::after { content: "NUOVA"; float: right; font-size: 11px; color: #fff; background: #1a73e8; padding: 1px 5px; border-radius: 4px; }
+  #msg { color: #1a7f37; margin-left: 8px; }
+  @media (max-width: 800px) { body { flex-direction: column-reverse; } aside { width: 100%; height: 55vh; } }
+</style>
+</head>
+<body>
+<aside>
+  <h1>🏠 Ricerca casa</h1>
+
+  <h2>Criteri</h2>
+  <label>Budget massimo (€) <input type="number" id="budget_max" step="5000"></label>
+  <label>Superficie minima (m²) <input type="number" id="mq_min" step="5"></label>
+  <label>Locali da <input type="number" id="locali_min" min="1" style="width:55px"> a <input type="number" id="locali_max" min="1" style="width:55px"></label>
+  <div><i>Obbligatori:</i></div>
+  <label><input type="checkbox" value="ristrutturato" class="obb"> Ristrutturato / ottimo stato</label>
+  <label><input type="checkbox" value="posto_auto" class="obb"> Posto auto o box</label>
+  <label><input type="checkbox" value="cantina" class="obb"> Cantina</label>
+  <label><input type="checkbox" value="balcone" class="obb"> Balcone o terrazzo</label>
+  <label><input type="checkbox" value="ascensore" class="obb"> Ascensore</label>
+  <label>Note per la ricerca<br><textarea id="note" rows="2" style="width:100%"></textarea></label>
+  <div><i>Zone (clic sul cerchio in mappa per attivarle/disattivarle):</i></div>
+  <div id="zone"></div>
+  <p><button class="primary" id="salva">Salva criteri</button><span id="msg"></span></p>
+
+  <h2>Case trovate</h2>
+  <div class="tabs">
+    <button data-f="attive" class="on">Da vedere</button>
+    <button data-f="preferita">⭐ Preferite</button>
+    <button data-f="esclusa">❌ Escluse</button>
+  </div>
+  <div id="lista"></div>
+</aside>
+<div id="map"></div>
+
+<script>
+const map = L.map('map').setView([41.982, 12.548], 14);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+  { attribution: '© OpenStreetMap' }).addTo(map);
+
+let criteri, case_, filtro = 'attive';
+const zoneLayer = L.layerGroup().addTo(map), caseLayer = L.layerGroup().addTo(map);
+const markers = {};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const euro = n => n ? Number(n).toLocaleString('it-IT') + ' €' : '';
+const COLORI = { nuova: '#1a73e8', vista: '#666', preferita: '#f5b400', esclusa: '#d93025' };
+
+async function carica() {
+  const r = await fetch('/api/data'); const d = await r.json();
+  criteri = d.criteri; case_ = d.case;
+  for (const k of ['budget_max', 'mq_min', 'locali_min', 'locali_max']) document.getElementById(k).value = criteri[k] ?? '';
+  document.getElementById('note').value = criteri.note ?? '';
+  document.querySelectorAll('.obb').forEach(c => c.checked = (criteri.obbligatori || []).includes(c.value));
+  disegnaZone(); disegnaCase();
+}
+
+function disegnaZone() {
+  zoneLayer.clearLayers();
+  const box = document.getElementById('zone'); box.innerHTML = '';
+  criteri.zone.forEach((z, i) => {
+    const lab = document.createElement('label');
+    lab.innerHTML = `<input type="checkbox" ${z.attiva ? 'checked' : ''}> ${esc(z.nome)}`;
+    lab.querySelector('input').onchange = e => { z.attiva = e.target.checked; disegnaZone(); };
+    box.appendChild(lab);
+    L.circle([z.lat, z.lon], { radius: (criteri.raggio_km || 1.2) * 1000, color: z.attiva ? '#1a73e8' : '#999',
+      dashArray: z.attiva ? null : '6', fillOpacity: z.attiva ? 0.08 : 0.02 })
+      .bindTooltip(z.nome, { permanent: true, direction: 'center', className: '' })
+      .on('click', () => { z.attiva = !z.attiva; disegnaZone(); })
+      .addTo(zoneLayer);
+  });
+}
+
+function posizione(c, i) {
+  if (c.lat && c.lon) return [c.lat, c.lon];
+  const z = criteri.zone.find(z => z.nome.toLowerCase() === String(c.zona || '').toLowerCase()) || { lat: 41.982, lon: 12.548 };
+  const a = i * 2.4; // senza coordinate: sparse attorno al centro zona
+  return [z.lat + 0.002 * Math.cos(a), z.lon + 0.003 * Math.sin(a)];
+}
+
+function visibile(c) {
+  return filtro === 'attive' ? (c.stato === 'nuova' || c.stato === 'vista') : c.stato === filtro;
+}
+
+function disegnaCase() {
+  caseLayer.clearLayers();
+  const lista = document.getElementById('lista'); lista.innerHTML = '';
+  const vis = case_.filter(visibile).sort((a, b) => (b.trovata || '').localeCompare(a.trovata || ''));
+  if (!vis.length) lista.innerHTML = '<p><i>Nessuna casa qui.</i></p>';
+  vis.forEach((c, i) => {
+    const info = [euro(c.prezzo), c.mq && c.mq + ' m²', c.locali && c.locali + ' locali'].filter(Boolean).join(' · ');
+    const html = `<b>${esc(c.titolo || 'Casa')}</b><div class="meta">${esc(info)}</div>
+      <div class="meta">${esc([c.zona, c.indirizzo].filter(Boolean).join(' — '))}</div>
+      ${c.note ? `<div><i>${esc(c.note)}</i></div>` : ''}
+      <div class="meta">${esc([c.fonte, c.data_annuncio, 'trovata ' + (c.trovata || '')].filter(Boolean).join(' · '))}</div>
+      <div class="azioni">
+        <a href="${esc(c.url)}" target="_blank" rel="noopener"><button>Apri annuncio</button></a>
+        ${c.stato === 'esclusa'
+          ? `<button data-s="vista">Ripristina</button>`
+          : `<button data-s="${c.stato === 'preferita' ? 'vista' : 'preferita'}">${c.stato === 'preferita' ? '★ Togli preferita' : '☆ Preferita'}</button>
+             <button data-s="esclusa">❌ Escludi</button>`}
+      </div>`;
+    const card = document.createElement('div');
+    card.className = 'card ' + c.stato; card.innerHTML = html;
+    card.querySelectorAll('[data-s]').forEach(b => b.onclick = e => { e.stopPropagation(); stato(c, b.dataset.s); });
+    card.onclick = () => { map.setView(posizione(c, i), 16); markers[c.id].openPopup(); };
+    lista.appendChild(card);
+    markers[c.id] = L.circleMarker(posizione(c, i), { radius: 9, color: '#fff', weight: 2,
+      fillColor: COLORI[c.stato], fillOpacity: 1 })
+      .bindPopup(`<b>${esc(c.titolo || 'Casa')}</b><br>${esc(info)}<br><a href="${esc(c.url)}" target="_blank" rel="noopener">Apri annuncio</a>`)
+      .addTo(caseLayer);
+  });
+}
+
+async function stato(c, s) {
+  const r = await fetch('/api/stato', { method: 'POST', body: JSON.stringify({ id: c.id, stato: s }) });
+  if (r.ok) { c.stato = s; disegnaCase(); } else alert('Errore nel salvataggio');
+}
+
+document.getElementById('salva').onclick = async () => {
+  for (const k of ['budget_max', 'mq_min', 'locali_min', 'locali_max'])
+    criteri[k] = parseInt(document.getElementById(k).value) || 0;
+  criteri.note = document.getElementById('note').value;
+  criteri.obbligatori = [...document.querySelectorAll('.obb:checked')].map(c => c.value);
+  const r = await fetch('/api/criteri', { method: 'POST', body: JSON.stringify(criteri) });
+  const m = document.getElementById('msg');
+  m.textContent = r.ok ? 'Salvati ✓' : 'Errore'; setTimeout(() => m.textContent = '', 2500);
+};
+
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.remove('on'));
+  b.classList.add('on'); filtro = b.dataset.f; disegnaCase();
+});
+
+carica();
+setInterval(async () => { // aggiorna se escludi da Telegram o arriva la ricerca
+  const d = await (await fetch('/api/data')).json();
+  if (JSON.stringify(d.case) !== JSON.stringify(case_)) { case_ = d.case; disegnaCase(); }
+}, 15000);
+</script>
+</body>
+</html>

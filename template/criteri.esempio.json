@@ -1,0 +1,78 @@
+{
+  "contratto": "vendita",
+  "budget_max": 300000,
+  "locali_min": 3,
+  "locali_max": 5,
+  "mq_min": 60,
+  "obbligatori": [
+    "ristrutturato",
+    "posto_auto",
+    "cantina",
+    "balcone",
+    "ascensore"
+  ],
+  "preferenze": [
+    "chiavi in mano",
+    "balcone o terrazzo"
+  ],
+  "note": "Esempio: Roma Nord. Sostituire con le zone dell'utente.",
+  "telegram_chat": "",
+  "zone": [
+    {
+      "nome": "Colle Salario",
+      "lat": 41.9834,
+      "lon": 12.5136,
+      "attiva": true
+    },
+    {
+      "nome": "Porta di Roma",
+      "lat": 41.9706,
+      "lon": 12.5396,
+      "attiva": true
+    },
+    {
+      "nome": "Bufalotta",
+      "lat": 41.974,
+      "lon": 12.552,
+      "attiva": true
+    },
+    {
+      "nome": "Cinquina",
+      "lat": 41.9795,
+      "lon": 12.5624,
+      "attiva": true
+    },
+    {
+      "nome": "Tor San Giovanni",
+      "lat": 41.9865,
+      "lon": 12.5845,
+      "attiva": true
+    },
+    {
+      "nome": "Parco delle Sabine",
+      "lat": 41.98,
+      "lon": 12.5257,
+      "attiva": true
+    },
+    {
+      "nome": "Casale Nei",
+      "lat": 41.964,
+      "lon": 12.5335,
+      "attiva": true
+    }
+  ],
+  "raggio_km": 1.2,
+  "siti": {
+    "citta": "roma",
+    "citta_nome": "Roma",
+    "casait_zone": [
+      "bufalotta-porta-di-roma-settebagni",
+      "tor-san-giovanni-marcigliana",
+      "fidene-serpentara-tufello"
+    ],
+    "idealista_zone": [
+      "bufalotta-settebagni-settecamini",
+      "porta-di-roma-castel-giubileo"
+    ]
+  }
+}
