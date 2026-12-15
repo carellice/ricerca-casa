@@ -1,7 +1,7 @@
 """Archivio case + Telegram.
 
 Uso:
-  python bot.py add < nuove.json   aggiunge case (lista JSON); salta id/url gia' noti, anche se esclusi
+  python bot.py add [nuove.json]   (stdin o file) aggiunge case (lista JSON); salta id/url gia' noti, anche se esclusi
   python bot.py sync               legge i bottoni premuti su Telegram (Escludi / Preferita)
   python bot.py avvisa "testo"     manda un messaggio nella chat delle case
   python bot.py send               invia su Telegram le case non ancora inviate
@@ -204,16 +204,24 @@ def avvia_ricerca():
     if not exe:
         return avvisa("⚠️ Claude Code da terminale non è installato su questo computer: ricerca non avviata.")
     py = sys.executable
-    prompt = ("Ricerca chiesta da Telegram, senza nessuno davanti allo schermo. Non c'è il browser integrato: "
-              "usa Claude in Chrome anche per casa.it. Se Chrome non è collegato, avvisa con bot.py avvisa e fermati.\n\n"
-              + open(PROMPT, encoding="utf-8").read())
+    prompt = ("Ricerca chiesta da Telegram, senza nessuno davanti allo schermo: nessuno può approvare nulla. "
+              "Non c'è il browser integrato: usa Claude in Chrome anche per casa.it. Se Chrome non è collegato, "
+              "avvisa con bot.py avvisa e fermati.\n"
+              "Permessi: puoi solo leggere file, usare Chrome, scrivere il file nuove.json e lanciare bot.py. "
+              "Scrivi i comandi esattamente così, uno per volta, senza cd, pipe, && o redirezioni: "
+              '"{0}" bot.py sync | "{0}" bot.py list | "{0}" bot.py add nuove.json | "{0}" bot.py send | '
+              '"{0}" bot.py avvisa "testo". Per add, scrivi prima le case in nuove.json con lo strumento Write.\n\n'
+              .format(py) + open(PROMPT, encoding="utf-8").read())
     open(ULTIMA, "w").close()
     log = open(os.path.join(DIR, "ricerca_telegram.log"), "w", encoding="utf-8")
     # solo gli strumenti che servono: legge pagine web non fidate, quindi niente Bash libero
-    strumenti = ["Read", "ToolSearch", "mcp__claude-in-chrome",
-                 'Bash("{}" bot.py:*)'.format(py), "Bash({} bot.py:*)".format(py)]
+    strumenti = ["Read", "ToolSearch", "mcp__claude-in-chrome", "Write(./nuove.json)", "Edit(./nuove.json)",
+                 'Bash("{}" bot.py:*)'.format(py), "Bash({} bot.py:*)".format(py),
+                 'Bash("{}" bot.py:*)'.format(py.replace("\\", "/"))]
+    # plugin telegram-notify: il suo riepilogo automatico chiederebbe un'approvazione che qui nessuno puo' dare
+    env = dict(os.environ, TELEGRAM_NOTIFY_HOME=os.path.join(DIR, ".tg_notify_spento"))
     p = subprocess.Popen([exe, "-p", "--chrome", "--allowedTools", *strumenti], cwd=DIR, stdin=subprocess.PIPE,
-                         stdout=log, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                         stdout=log, stderr=subprocess.STDOUT, text=True, encoding="utf-8", env=env,
                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     p.stdin.write(prompt)
     p.stdin.close()
@@ -279,7 +287,8 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "add":
-        add(json.loads(sys.stdin.buffer.read().decode("utf-8")))  # Windows: stdin non e' UTF-8
+        dati = open(sys.argv[2], "rb").read() if len(sys.argv) > 2 else sys.stdin.buffer.read()
+        add(json.loads(dati.decode("utf-8")))  # Windows: stdin non e' UTF-8
     elif cmd == "sync":
         print("cambiate:", sync(avvia=False))  # da terminale gira dentro una ricerca: non ne lancia un'altra
     elif cmd == "avvisa":
