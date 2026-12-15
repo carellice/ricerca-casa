@@ -3,6 +3,7 @@
 Uso:
   python bot.py add < nuove.json   aggiunge case (lista JSON); salta id/url gia' noti, anche se esclusi
   python bot.py sync               legge i bottoni premuti su Telegram (Escludi / Preferita)
+  python bot.py avvisa "testo"     manda un messaggio nella chat delle case
   python bot.py send               invia su Telegram le case non ancora inviate
   python bot.py list               stampa id, stato e url (per la ricerca: cosa saltare)
 """
@@ -10,7 +11,10 @@ import html
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
+import time
 import urllib.parse
 import urllib.request
 from datetime import date
@@ -19,6 +23,9 @@ DIR = os.path.dirname(os.path.abspath(__file__))
 CASE = os.path.join(DIR, "case.json")
 CRITERI = os.path.join(DIR, "criteri.json")
 OFFSET = os.path.join(DIR, ".tg_offset")
+ULTIMA = os.path.join(DIR, ".ultima_ricerca")  # quando e' partita l'ultima ricerca chiesta da Telegram
+PROMPT = os.path.join(DIR, "prompt_giornaliero.md")
+PAUSA_MIN = 30  # una ricerca da Telegram al massimo ogni 30 minuti: ognuna consuma utilizzo di Claude
 TG_LOCALE = os.path.join(DIR, "telegram.json")  # {"token": ...}, creato da setup.py telegram
 TG_CONFIG = os.path.expanduser("~/.claude/telegram-notify/config.json")  # alternativa: plugin telegram-notify
 STATI = {"nuova", "vista", "preferita", "esclusa"}
@@ -179,17 +186,57 @@ def send():
         save(CASE, case)  # salva dopo ogni invio: se cade la rete non rimanda i doppioni
 
 
-def sync():
-    """Applica i bottoni premuti. Ritorna quante case sono cambiate."""
+def avvisa(testo):
+    tg("sendMessage", {"chat_id": load(CRITERI, {})["telegram_chat"], "text": testo})
+
+
+def avvia_ricerca():
+    """Parola chiave scritta nella chat: lancia la ricerca con Claude Code da terminale, in background."""
+    try:
+        passati = time.time() - os.path.getmtime(ULTIMA)
+    except FileNotFoundError:
+        passati = None
+    if passati is not None and passati < PAUSA_MIN * 60:
+        return avvisa("⏳ Ricerca già avviata {} minuti fa: riprova tra {} minuti.".format(
+            int(passati // 60), PAUSA_MIN - int(passati // 60)))
+    exe = shutil.which("claude")
+    if not exe:
+        return avvisa("⚠️ Claude Code da terminale non è installato su questo computer: ricerca non avviata.")
+    py = sys.executable
+    prompt = ("Ricerca chiesta da Telegram, senza nessuno davanti allo schermo. Non c'è il browser integrato: "
+              "usa Claude in Chrome anche per casa.it. Se Chrome non è collegato, avvisa con bot.py avvisa e fermati.\n\n"
+              + open(PROMPT, encoding="utf-8").read())
+    open(ULTIMA, "w").close()
+    log = open(os.path.join(DIR, "ricerca_telegram.log"), "w", encoding="utf-8")
+    # solo gli strumenti che servono: legge pagine web non fidate, quindi niente Bash libero
+    strumenti = ["Read", "ToolSearch", "mcp__claude-in-chrome",
+                 'Bash("{}" bot.py:*)'.format(py), "Bash({} bot.py:*)".format(py)]
+    p = subprocess.Popen([exe, "-p", "--chrome", "--allowedTools", *strumenti], cwd=DIR, stdin=subprocess.PIPE,
+                         stdout=log, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    p.stdin.write(prompt)
+    p.stdin.close()
+    avvisa("🔎 Ricerca avviata: le case nuove arrivano qui tra qualche minuto.")
+
+
+def sync(avvia=True):
+    """Applica i bottoni premuti e la parola chiave scritta nella chat. Ritorna quante case sono cambiate.
+    avvia=False (dentro una ricerca gia' in corso): la parola chiave riceve solo una risposta."""
     try:
         offset = int(open(OFFSET).read())
     except (FileNotFoundError, ValueError):
         offset = 0
     ups = tg("getUpdates", {"offset": offset, "timeout": 0,
-                            "allowed_updates": '["callback_query"]'})
-    cambiate = 0
+                            "allowed_updates": '["callback_query","channel_post","message"]'})
+    criteri = load(CRITERI, {})
+    parola = criteri.get("parola_chiave", "cerca").strip().lower()
+    cambiate, chiesta = 0, False
     for u in ups:
         offset = u["update_id"] + 1
+        m = u.get("channel_post") or u.get("message")
+        if m and str(m["chat"]["id"]) == str(criteri.get("telegram_chat")) \
+                and (m.get("text") or "").strip().lower() == parola:
+            chiesta = True
         q = u.get("callback_query")
         if not q or ":" not in q.get("data", ""):
             continue
@@ -220,6 +267,10 @@ def sync():
             pass  # risposta oltre il tempo limite: innocuo
         with open(OFFSET, "w") as f:
             f.write(str(offset))
+    with open(OFFSET, "w") as f:  # salva anche dopo messaggi senza bottoni
+        f.write(str(offset))
+    if chiesta:
+        avvia_ricerca() if avvia else avvisa("🔎 Una ricerca è già in corso: le case arrivano tra poco.")
     return cambiate
 
 
@@ -229,7 +280,9 @@ if __name__ == "__main__":
     if cmd == "add":
         add(json.loads(sys.stdin.buffer.read().decode("utf-8")))  # Windows: stdin non e' UTF-8
     elif cmd == "sync":
-        print("cambiate:", sync())
+        print("cambiate:", sync(avvia=False))  # da terminale gira dentro una ricerca: non ne lancia un'altra
+    elif cmd == "avvisa":
+        avvisa(" ".join(sys.argv[2:]))
     elif cmd == "send":
         send()
     elif cmd == "selftest":

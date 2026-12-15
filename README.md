@@ -18,7 +18,7 @@ Ricerca casa è una skill per [Claude Code](https://claude.com/claude-code). Ti 
 - **una ricerca** sui tre portali che scarta da sola le case fuori budget, fuori zona, da ristrutturare, all'asta o in nuda proprietà, oppure senza le caratteristiche obbligatorie (posto auto, cantina, ascensore, balcone);
 - **Telegram**: ogni casa nuova arriva in chat, o in un canale condiviso con chi cerca casa con te, con prezzo, metri quadri, zona, data dell'annuncio e i bottoni **❌ Escludi** e **⭐ Preferita**;
 - **un archivio**: una casa esclusa sparisce da Telegram e non torna più, nemmeno quando la stessa casa compare su un altro portale;
-- **la ricerca automatica**, ogni giorno all'ora che scegli.
+- **la ricerca automatica**, ogni giorno all'ora che scegli, e **su richiesta**: scrivi `cerca` nella chat o nel canale e parte subito.
 
 ## Installazione
 
@@ -52,6 +52,7 @@ Poi chiedi a Claude di aggiornare la ricerca casa: il codice viene aggiornato, m
 
 - **App desktop di Claude**: serve per la ricerca automatica giornaliera e per il browser integrato, usato per casa.it. Dal terminale la ricerca funziona solo chiedendola a mano.
 - **Claude in Chrome**: Chrome aperto con l'estensione Claude collegata. Serve per immobiliare.it e idealista, che bloccano il browser integrato. Senza Chrome quei due siti vengono saltati e ricevi un avviso.
+- **Claude Code da terminale** (facoltativo): serve per avviare la ricerca scrivendo `cerca` su Telegram. Va installato e serve l'accesso (`claude`, poi `/login`). La mappa deve restare aperta; parte al massimo una ricerca ogni 30 minuti.
 - **Un bot Telegram**: lo crei gratis con @BotFather. Il token lo inserisci tu nel terminale, non passa mai nella chat con Claude.
 
 ## Riconfigurare

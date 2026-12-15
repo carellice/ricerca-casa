@@ -84,6 +84,14 @@ Spiega i limiti senza giri di parole:
 - Il task parte solo se l'app desktop di Claude è aperta e il computer è acceso.
 - immobiliare.it e idealista funzionano solo se Chrome è aperto con l'estensione Claude collegata. Se non lo è, quei due siti vengono saltati e arriva un avviso su Telegram.
 
+## Ricerca su richiesta da Telegram
+
+Scrivendo la parola chiave (`parola_chiave` in criteri.json, di default `cerca`) nella chat o nel canale delle case, la ricerca parte subito. Vale solo per i messaggi di quella chat.
+- La legge `app.py`, quindi la mappa deve essere aperta. `bot.py` lancia Claude Code da terminale (`claude -p --chrome`) con il prompt di `prompt_giornaliero.md`, usando Chrome per tutti e tre i siti.
+- Gli strumenti sono limitati a Read, ToolSearch, Claude in Chrome e `bot.py`, perché la ricerca legge pagine web non fidate.
+- Una ricerca al massimo ogni 30 minuti (`PAUSA_MIN` in bot.py). La parola chiave scritta durante una ricerca già in corso riceve solo una risposta.
+- Serve Claude Code da terminale con l'accesso fatto. L'utente lo installa da sé: https://claude.com/claude-code, poi `claude` e `/login`. Se `claude` non è nel PATH, il bot lo dice nella chat.
+
 ## Riconfigurare
 
 - **Budget, locali, obbligatori, zone accese o spente**: dall'interfaccia ("Salva criteri"), oppure modificando `criteri.json`. Effetto dalla ricerca successiva.
