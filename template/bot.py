@@ -215,7 +215,7 @@ def avvia_ricerca():
     open(ULTIMA, "w").close()
     log = open(os.path.join(DIR, "ricerca_telegram.log"), "w", encoding="utf-8")
     # solo gli strumenti che servono: legge pagine web non fidate, quindi niente Bash libero
-    strumenti = ["Read", "ToolSearch", "mcp__claude-in-chrome", "Write(./nuove.json)", "Edit(./nuove.json)",
+    strumenti = ["Read", "ToolSearch", "mcp__claude-in-chrome", "Edit(./nuove.json)",  # Edit copre anche Write
                  'Bash("{}" bot.py:*)'.format(py), "Bash({} bot.py:*)".format(py),
                  'Bash("{}" bot.py:*)'.format(py.replace("\\", "/"))]
     # plugin telegram-notify: il suo riepilogo automatico chiederebbe un'approvazione che qui nessuno puo' dare
