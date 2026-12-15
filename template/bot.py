@@ -199,7 +199,8 @@ def avvia_ricerca():
     if passati is not None and passati < PAUSA_MIN * 60:
         return avvisa("⏳ Ricerca già avviata {} minuti fa: riprova tra {} minuti.".format(
             int(passati // 60), PAUSA_MIN - int(passati // 60)))
-    exe = shutil.which("claude")
+    # l'installer ufficiale mette claude in ~/.local/bin, che puo' mancare dal PATH di questo processo
+    exe = shutil.which("claude", path=os.environ.get("PATH", "") + os.pathsep + os.path.expanduser("~/.local/bin"))
     if not exe:
         return avvisa("⚠️ Claude Code da terminale non è installato su questo computer: ricerca non avviata.")
     py = sys.executable
