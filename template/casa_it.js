@@ -7,6 +7,9 @@ await (async (criteri, noti) => {
   const zoneAttive = criteri.zone.filter(z => z.attiva);
   const km = (a, b, c, d) => Math.hypot((a - c) * 111, (b - d) * 83);
   const leggi = async u => new DOMParser().parseFromString(await (await fetch(u)).text(), 'text/html');
+  // casa.it risponde 403 con captcha (AWS WAF) alle letture da script: in quel caso il sito si salta, non si aggira
+  const prova = await fetch(`/vendita/residenziale/${citta}/${ZONE_CASAIT[0]}/`);
+  if (prova.status === 403 || /captcha/i.test(prova.headers.get('x-amzn-waf-action') || '')) return JSON.stringify({ bloccato: true, trovate: [], scartate: [] });
 
   const links = new Set();
   for (const z of ZONE_CASAIT) {
