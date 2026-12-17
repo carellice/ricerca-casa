@@ -4,7 +4,7 @@
 
 <h1 align="center">Ricerca casa</h1>
 
-<p align="center"><b>Claude cerca casa per te su casa.it, immobiliare.it e idealista ogni mattina, e ti manda su Telegram solo gli annunci nuovi che rispettano i tuoi criteri.</b></p>
+<p align="center"><b>Claude cerca casa per te su casa.it, immobiliare.it, idealista e sui siti delle agenzie di zona ogni mattina, e ti manda su Telegram solo gli annunci nuovi che rispettano i tuoi criteri.</b></p>
 
 <p align="center">Skill per Claude Code · Italia · Windows, macOS e Linux · Gratuita</p>
 
@@ -90,6 +90,7 @@ ricerca-casa/
 │   ├── app.py, index.html       # mappa e interfaccia
 │   ├── bot.py                   # archivio e Telegram
 │   ├── casa_it.js, immobiliare.js, idealista.js   # un lettore per portale
+│   ├── tecnocasa.js   # siti delle agenzie Tecnocasa e Tecnorete
 │   ├── criteri.esempio.json     # esempio di criteri (Roma Nord)
 │   └── prompt_giornaliero.md    # la ricerca delle 7, con i percorsi del tuo computer
 └── assets/icon.png

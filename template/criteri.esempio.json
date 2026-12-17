@@ -73,6 +73,9 @@
     "idealista_zone": [
       "bufalotta-settebagni-settecamini",
       "porta-di-roma-castel-giubileo"
+    ],
+    "agenzie": [
+      {"nome": "Tecnocasa Porta di Roma", "url": "https://roma185.tecnocasa.it"}
     ]
   }
 }

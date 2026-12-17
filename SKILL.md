@@ -42,6 +42,7 @@ Usa domande a scelta (AskUserQuestion) e salva tutto in `<cartella>/criteri.json
   - `casait_zone` sono gli slug delle pagine quartiere di casa.it (`https://www.casa.it/vendita/residenziale/<citta>/<slug>/`). Trovali aprendo la pagina della città nel browser e leggendo i link dei quartieri, poi scegli quelli che coprono le zone.
   - `idealista_zone` sono gli slug delle zone di idealista (`https://www.idealista.it/vendita-case/<citta>/<slug>/`). Si trovano allo stesso modo, con Claude in Chrome.
   - immobiliare.it non ha bisogno di slug: cerca nel rettangolo che contiene tutte le zone.
+  - `agenzie`: lista di `{nome, url}` dei siti delle agenzie immobiliari di zona, per trovare annunci che non stanno sui portali. Chiedi all'utente i CAP della zona. Le agenzie Tecnocasa e Tecnorete sono nell'elenco `https://www.tecnocasa.it/agenzie/immobiliari+residenziali/<provincia>/<citta>.html`: filtra per CAP, apri la scheda di ogni agenzia e prendi il suo sito `https://romaNNN.tecnocasa.it` (o `.tecnorete.it`). Tieni solo i siti che non reindirizzano a www.tecnocasa.it: questi li legge `tecnocasa.js`. Le altre agenzie cercale sul web e sulle pagine agenzie di casa.it; aggiungi solo quelle con un sito proprio che elenca gli annunci: Claude li legge a mano, quindi poche e buone. Lista vuota se l'utente non vuole le agenzie.
 - `telegram_chat`: lo scrive il passo 4.
 
 Chiedi anche se c'è un sito da escludere. Se sì, toglilo dal prompt giornaliero.
@@ -62,6 +63,7 @@ Telegram lascia cancellare a un bot solo i propri messaggi e, di regola, entro 4
 Esegui i passi di `<cartella>/prompt_giornaliero.md` (il file lo crea `setup.py` con i percorsi già inseriti). In sintesi:
 - **casa.it**: `casa_it.js` nel browser integrato.
 - **immobiliare.it e idealista**: `immobiliare.js` e `idealista.js` in Claude in Chrome, perché bloccano il browser integrato.
+- **Agenzie di zona**: `tecnocasa.js` su ogni sito Tecnocasa/Tecnorete, lettura a mano per gli altri siti, sempre in Chrome.
 - **Chiusura**: `bot.py add`, poi `bot.py send`.
 
 Controlla che `letti` o `candidati` non siano 0. Se lo sono, il sito è cambiato oppure gli slug sono sbagliati: correggi `siti` in criteri.json, non il codice.
@@ -76,7 +78,7 @@ Regole fisse, valide anche per il task giornaliero:
 Usa lo strumento `create_scheduled_task` (server MCP scheduled-tasks dell'app desktop):
 - **taskId**: `ricerca-casa-mattino`
 - **cronExpression**: l'orario scelto dall'utente in ora locale, es. `0 7 * * *`
-- **prompt**: il contenuto di `<cartella>/prompt_giornaliero.md`
+- **prompt**: `Leggi con Read il file <cartella>/prompt_giornaliero.md e segui le sue istruzioni, passo per passo.` Così le modifiche al file valgono subito anche per il task.
 
 Se lo strumento non c'è (Claude Code da terminale), di' all'utente che la ricerca automatica richiede l'app desktop di Claude. Chiedere "cerca casa" a mano funziona sempre.
 
@@ -87,7 +89,7 @@ Spiega i limiti senza giri di parole:
 ## Ricerca su richiesta da Telegram
 
 Scrivendo la parola chiave (`parola_chiave` in criteri.json, di default `cerca`) nella chat o nel canale delle case, la ricerca parte subito. Vale solo per i messaggi di quella chat.
-- La legge `app.py`, quindi la mappa deve essere aperta. `bot.py` lancia Claude Code da terminale (`claude -p --chrome`) con il prompt di `prompt_giornaliero.md`, usando Chrome per tutti e tre i siti.
+- La legge `app.py`, quindi la mappa deve essere aperta. `bot.py` lancia Claude Code da terminale (`claude -p --chrome`) con il prompt di `prompt_giornaliero.md`, usando Chrome per tutti i siti, agenzie comprese.
 - Gli strumenti sono limitati a Read, ToolSearch, Claude in Chrome e `bot.py`, perché la ricerca legge pagine web non fidate.
 - Una ricerca al massimo ogni 30 minuti (`PAUSA_MIN` in bot.py). La parola chiave scritta durante una ricerca già in corso riceve solo una risposta.
 - Serve Claude Code da terminale con l'accesso fatto. L'utente lo installa da sé: https://claude.com/claude-code, poi `claude` e `/login`. Se `claude` non è nel PATH, il bot lo dice nella chat.
